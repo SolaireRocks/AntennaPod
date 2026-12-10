@@ -11,9 +11,12 @@ import androidx.documentfile.provider.DocumentFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.danoeh.antennapod.model.feed.Feed;
@@ -22,6 +25,7 @@ import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.net.download.service.R;
 import de.danoeh.antennapod.parser.feed.util.MimeTypeUtils;
 import de.danoeh.antennapod.storage.database.DBReader;
+import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
 
 public class LocalFolderScanner {
@@ -61,10 +65,18 @@ public class LocalFolderScanner {
         }
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Set<String> known = new HashSet<>(prefs.getStringSet(PREF_KNOWN, Collections.emptySet()));
-        Set<String> existing = new HashSet<>();
+        Map<String, List<Feed>> localFeedsByFolder = new HashMap<>();
         for (Feed feed : DBReader.getFeedList()) {
-            existing.add(feed.getDownloadUrl());
+            if (feed.isLocalFeed()) {
+                String key = folderKey(feed.getDownloadUrl());
+                if (!localFeedsByFolder.containsKey(key)) {
+                    localFeedsByFolder.put(key, new ArrayList<>());
+                }
+                localFeedsByFolder.get(key).add(feed);
+            }
         }
+        removeDuplicates(context, localFeedsByFolder.values(), known);
+        Set<String> existing = localFeedsByFolder.keySet();
 
         List<Feed> added = new ArrayList<>();
         List<FastDocumentFile> children = FastDocumentFile.list(context, root.getUri());
@@ -90,7 +102,43 @@ public class LocalFolderScanner {
     }
 
     private static boolean shouldAdd(String url, Set<String> existing, Set<String> known, boolean includeKnown) {
-        return !existing.contains(url) && (includeKnown || !known.contains(url));
+        return !existing.contains(folderKey(url)) && (includeKnown || !known.contains(url));
+    }
+
+    private static String folderKey(String url) {
+        Uri uri = Uri.parse(url.replace(Feed.PREFIX_LOCAL_FOLDER, ""));
+        List<String> paths = uri.getPathSegments();
+        if (paths.size() >= 4 && "document".equals(paths.get(2))) {
+            return uri.getAuthority() + "/" + paths.get(3);
+        } else if (paths.size() >= 2 && "tree".equals(paths.get(0))) {
+            return uri.getAuthority() + "/" + paths.get(1);
+        }
+        return url;
+    }
+
+    private static void removeDuplicates(Context context, Collection<List<Feed>> groups, Set<String> known) {
+        for (List<Feed> group : groups) {
+            if (group.size() < 2) {
+                continue;
+            }
+            Feed keep = group.get(0);
+            for (Feed feed : group) {
+                if (!known.contains(feed.getDownloadUrl())) {
+                    keep = feed;
+                    break;
+                }
+            }
+            for (Feed feed : group) {
+                if (feed == keep || !known.contains(feed.getDownloadUrl())) {
+                    continue;
+                }
+                try {
+                    DBWriter.deleteFeed(context, feed.getId()).get();
+                } catch (Exception e) {
+                    Log.e(TAG, "Unable to remove duplicate " + feed.getTitle() + ": " + e.getMessage());
+                }
+            }
+        }
     }
 
     private static boolean containsMedia(List<FastDocumentFile> files) {

@@ -140,6 +140,13 @@ public class LocalFeedUpdater {
             }
             if (newestWithPicture != null) {
                 imageUrl = FeedMedia.FILENAME_PREFIX_EMBEDDED_COVER + newestWithPicture.getMedia().getLocalFileUrl();
+            } else if (feed.getImageUrl() != null && feed.getImageUrl().startsWith("http")) {
+                imageUrl = feed.getImageUrl();
+            } else {
+                String onlineImageUrl = OnlineArtworkFinder.find(feed.getTitle());
+                if (onlineImageUrl != null) {
+                    imageUrl = onlineImageUrl;
+                }
             }
         }
         feed.setImageUrl(imageUrl);
