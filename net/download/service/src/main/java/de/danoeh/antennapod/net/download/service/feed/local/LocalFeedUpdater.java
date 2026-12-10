@@ -127,7 +127,22 @@ public class LocalFeedUpdater {
             }
         }
 
-        feed.setImageUrl(getImageUrl(allFiles, folderUri));
+        String imageUrl = getImageUrl(allFiles, folderUri);
+        if (imageUrl.startsWith(Feed.PREFIX_GENERATIVE_COVER)) {
+            FeedItem newestWithPicture = null;
+            for (FeedItem item : newItems) {
+                if (item.getMedia() == null || item.getPubDate() == null || !item.getMedia().hasEmbeddedPicture()) {
+                    continue;
+                }
+                if (newestWithPicture == null || item.getPubDate().after(newestWithPicture.getPubDate())) {
+                    newestWithPicture = item;
+                }
+            }
+            if (newestWithPicture != null) {
+                imageUrl = FeedMedia.FILENAME_PREFIX_EMBEDDED_COVER + newestWithPicture.getMedia().getLocalFileUrl();
+            }
+        }
+        feed.setImageUrl(imageUrl);
 
         feed.getPreferences().setAutoDownload(FeedPreferences.AutoDownloadSetting.DISABLED);
         feed.setDescription(context.getString(R.string.local_feed_description));

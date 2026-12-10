@@ -66,6 +66,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
+import de.danoeh.antennapod.ui.screen.AddFeedFragment;
 import de.danoeh.antennapod.ui.screen.home.HomeFragment;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -356,6 +357,10 @@ public class NavDrawerFragment extends Fragment implements SharedPreferences.OnS
             if (viewType != NavListAdapter.VIEW_TYPE_SECTION_DIVIDER) {
                 if (position < navAdapter.getSubscriptionOffset()) {
                     String tag = navAdapter.getFragmentTags().get(position);
+                    if (AddFeedFragment.TAG.equals(tag)) {
+                        ((MainActivity) getActivity()).openAddFolderPicker();
+                        return;
+                    }
                     ((MainActivity) getActivity()).loadFragment(tag, null);
                     ((MainActivity) getActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED);
                 } else {

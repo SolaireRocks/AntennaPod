@@ -907,6 +907,13 @@
     <!-- Local feeds -->
     <string name="add_local_folder">Add local folder</string>
     <string name="local_folder">Local folder</string>
+    <string name="add_folder_label">Add folder</string>
+    <string name="add_online_podcast_label">Add online podcast</string>
+    <string name="no_new_podcasts_in_folder">No new podcasts found in this folder</string>
+    <plurals name="added_folder_podcasts">
+        <item quantity="one">Added %d podcast</item>
+        <item quantity="other">Added %d podcasts</item>
+    </plurals>
     <string name="reconnect_local_folder">Reconnect local folder</string>
     <string name="reconnect_local_folder_summary">Risky: only reconnect to the exact same folder. Otherwise, you will lose all your playback state.</string>
     <string name="reconnect_local_folder_warning">In case of permission denials, you can use this to reconnect to the exact same folder. Do not select another folder.</string>

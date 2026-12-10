@@ -1,5 +1,6 @@
 package de.danoeh.antennapod.activity;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -15,6 +16,7 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.RelativeLayout;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -43,7 +45,10 @@ import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
 import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.StreamingConfirmationEvent;
 import de.danoeh.antennapod.model.download.DownloadStatus;
+import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.net.download.service.feed.FeedUpdateManagerImpl;
+import de.danoeh.antennapod.net.download.service.feed.local.LocalFeedUpdater;
+import de.danoeh.antennapod.net.download.service.feed.local.LocalFolderScanner;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.net.common.NetworkUtils;
@@ -82,12 +87,17 @@ import de.danoeh.antennapod.ui.screen.subscriptions.SubscriptionFragment;
 import de.danoeh.antennapod.ui.statistics.StatisticsFragment;
 import de.danoeh.antennapod.ui.common.BottomSheetBackPressedCallback;
 import de.danoeh.antennapod.ui.common.LockableBottomSheetBehavior;
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.core.Completable;
+import io.reactivex.rxjava3.core.Observable;
+import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.apache.commons.lang3.ArrayUtils;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -114,6 +124,8 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private OnBackPressedCallback openDefaultPageBackPressedCallback;
     private int lastTheme = 0;
     private Insets systemBarInsets = Insets.NONE;
+    private final ActivityResultLauncher<Uri> addFolderLauncher =
+            registerForActivityResult(new AddFeedFragment.AddLocalFolder(), this::addFolderResult);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -135,6 +147,9 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
                 sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
                 if (itemId == R.id.bottom_navigation_settings) {
                     startActivity(new Intent(MainActivity.this, PreferenceActivity.class));
+                    return;
+                } else if (itemId == R.id.bottom_navigation_addfeed) {
+                    openAddFolderPicker();
                     return;
                 }
                 loadFragment(NavigationNames.getBottomNavigationFragmentTag(itemId), null);
@@ -471,6 +486,50 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             bottomNavigation.updateSelectedItem(tag);
         }
         loadFragment(createFragmentInstance(tag, args));
+    }
+
+    public void openAddFolderPicker() {
+        if (drawerLayout != null) {
+            drawerLayout.closeDrawer(navDrawer);
+        }
+        try {
+            addFolderLauncher.launch(null);
+        } catch (ActivityNotFoundException e) {
+            e.printStackTrace();
+            EventBus.getDefault().post(new MessageEvent(getString(R.string.unable_to_start_system_file_manager)));
+        }
+    }
+
+    private void addFolderResult(Uri uri) {
+        if (uri == null) {
+            return;
+        }
+        Observable.fromCallable(() -> LocalFolderScanner.addFolder(getApplicationContext(), uri))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(feeds -> {
+                    if (feeds.isEmpty()) {
+                        EventBus.getDefault().post(new MessageEvent(getString(R.string.no_new_podcasts_in_folder)));
+                        return;
+                    }
+                    EventBus.getDefault().post(new MessageEvent(getResources().getQuantityString(
+                            R.plurals.added_folder_podcasts, feeds.size(), feeds.size())));
+                    loadFragment(SubscriptionFragment.TAG, null);
+                    updateLocalFeeds(feeds);
+                }, error -> {
+                    Log.e(TAG, Log.getStackTraceString(error));
+                    EventBus.getDefault().post(new MessageEvent(error.getLocalizedMessage()));
+                });
+    }
+
+    private void updateLocalFeeds(List<Feed> feeds) {
+        Completable.fromAction(() -> {
+            for (Feed feed : feeds) {
+                LocalFeedUpdater.updateFeed(feed, getApplicationContext(), null);
+            }
+        }).subscribeOn(Schedulers.io())
+                .subscribe(() -> Log.d(TAG, "Local feeds updated"),
+                        error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
     public void loadFeedFragmentById(long feedId, Bundle args) {

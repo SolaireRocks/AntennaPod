@@ -105,7 +105,7 @@
             android:layout_height="56dp"
             android:layout_margin="16dp"
             android:layout_gravity="bottom|end"
-            android:contentDescription="@string/add_feed_label"
+            android:contentDescription="@string/add_folder_label"
             app:srcCompat="@drawable/ic_add" />
 
         <de.danoeh.antennapod.ui.view.FloatingSelectMenu

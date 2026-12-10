@@ -255,7 +255,7 @@ public class AddFeedFragment extends Fragment {
         return fromDatabase;
     }
 
-    private static class AddLocalFolder extends ActivityResultContracts.OpenDocumentTree {
+    public static class AddLocalFolder extends ActivityResultContracts.OpenDocumentTree {
         @NonNull
         @Override
         public Intent createIntent(@NonNull final Context context, @Nullable final Uri input) {

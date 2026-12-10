@@ -61,7 +61,7 @@ public abstract class NavigationNames {
             case StatisticsFragment.TAG:
                 return R.string.statistics_label;
             case AddFeedFragment.TAG:
-                return R.string.add_feed_label;
+                return R.string.add_folder_label;
             case FavoritesFragment.TAG:
                 return R.string.favorite_episodes_label;
             case NavListAdapter.SUBSCRIPTION_LIST_TAG:

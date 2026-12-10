@@ -163,7 +163,7 @@ public class SubscriptionFragment extends Fragment
         subscriptionAddButton = root.findViewById(R.id.subscriptions_add);
         subscriptionAddButton.setOnClickListener(view -> {
             if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).loadChildFragment(new AddFeedFragment());
+                ((MainActivity) getActivity()).openAddFolderPicker();
             }
         });
 
@@ -187,6 +187,7 @@ public class SubscriptionFragment extends Fragment
             toolbar.getMenu().removeItem(R.id.refresh_item);
             toolbar.getMenu().removeItem(R.id.subscriptions_counter);
             toolbar.getMenu().removeItem(R.id.show_archive);
+            toolbar.getMenu().removeItem(R.id.add_online_podcast);
             floatingSelectMenu.getMenu().removeItem(R.id.keep_updated);
             floatingSelectMenu.getMenu().removeItem(R.id.notify_new_episodes);
             floatingSelectMenu.getMenu().removeItem(R.id.autodownload);
@@ -254,6 +255,9 @@ public class SubscriptionFragment extends Fragment
         final int itemId = item.getItemId();
         if (itemId == R.id.refresh_item) {
             FeedUpdateManager.getInstance().runOnceOrAsk(requireContext());
+            return true;
+        } else if (itemId == R.id.add_online_podcast) {
+            ((MainActivity) getActivity()).loadChildFragment(new AddFeedFragment());
             return true;
         } else if (itemId == R.id.subscriptions_filter) {
             new SubscriptionsFilterDialog().show(getChildFragmentManager(), "filter");

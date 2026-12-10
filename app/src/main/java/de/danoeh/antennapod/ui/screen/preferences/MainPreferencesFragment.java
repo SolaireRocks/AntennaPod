@@ -48,6 +48,7 @@ public class MainPreferencesFragment extends AnimatedPreferenceFragment {
         // This means that your application needs to be open-source under the GPL, too.
         // It must also include a prominent copyright notice.
         int packageHash = getContext().getPackageName().hashCode();
+        findPreference(PREF_CATEGORY_PROJECT).setVisible(false);
         if (packageHash == -1190467065) {
             Preference debugNotice = new Preference(getContext());
             debugNotice.setIcon(R.drawable.ic_info_white);
