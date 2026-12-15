@@ -29,6 +29,7 @@ import de.danoeh.antennapod.storage.database.mapper.ChapterCursor;
 import de.danoeh.antennapod.storage.database.mapper.DownloadResultCursor;
 import de.danoeh.antennapod.storage.database.mapper.FeedCursor;
 import de.danoeh.antennapod.storage.database.mapper.FeedItemCursor;
+import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
 /**
  * Provides methods for reading data from the AntennaPod database.
@@ -729,6 +730,24 @@ public final class DBReader {
                     } else {
                         return 1;
                     }
+                };
+                break;
+            case CATEGORY:
+                final Map<Long, Long> categoryPubDates = adapter.getMostRecentItemDates();
+                comparator = (lhs, rhs) -> {
+                    int orderCompare = Integer.compare(UserPreferences.getFeedCategoryOrder(lhs.getId()),
+                            UserPreferences.getFeedCategoryOrder(rhs.getId()));
+                    if (orderCompare != 0) {
+                        return orderCompare;
+                    }
+                    int nameCompare = UserPreferences.getFeedCategory(lhs.getId())
+                            .compareToIgnoreCase(UserPreferences.getFeedCategory(rhs.getId()));
+                    if (nameCompare != 0) {
+                        return nameCompare;
+                    }
+                    long dateLhs = categoryPubDates.containsKey(lhs.getId()) ? categoryPubDates.get(lhs.getId()) : 0;
+                    long dateRhs = categoryPubDates.containsKey(rhs.getId()) ? categoryPubDates.get(rhs.getId()) : 0;
+                    return Long.compare(dateRhs, dateLhs);
                 };
                 break;
             default:

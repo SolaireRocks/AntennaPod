@@ -8,6 +8,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.RecyclerView;
@@ -21,6 +22,7 @@ import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +33,7 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
     private final WeakReference<MainActivity> mainActivityRef;
     private List<Feed> listItems;
     private Map<Long, Integer> feedCounters;
+    private Map<Integer, String> headers = new HashMap<>();
     private int columnCount = 3;
 
     public SubscriptionsRecyclerAdapter(MainActivity mainActivity) {
@@ -52,6 +55,11 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
     @NonNull
     @Override
     public SubscriptionViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (viewType == R.id.view_type_subscription_category_header) {
+            View itemView = LayoutInflater.from(mainActivityRef.get())
+                    .inflate(R.layout.subscription_category_header, parent, false);
+            return new SubscriptionViewHolder(itemView, mainActivityRef.get());
+        }
         if (viewType == R.id.view_type_subscription_list) {
             View itemView = LayoutInflater.from(mainActivityRef.get())
                     .inflate(R.layout.subscription_list_item, parent, false);
@@ -66,6 +74,10 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
 
     @Override
     public void onBindViewHolder(@NonNull SubscriptionViewHolder holder, int position) {
+        if (isHeader(position)) {
+            ((TextView) holder.itemView).setText(headers.get(position));
+            return;
+        }
         Feed feed = listItems.get(position);
         holder.bind(feed, columnCount, feedCounters.containsKey(feed.getId()) ? feedCounters.get(feed.getId()) : 0);
         int cardMargin = 0;
@@ -112,6 +124,17 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
                 mainActivityRef.get().loadChildFragment(fragment);
             }
         });
+    }
+
+    public boolean isHeader(int position) {
+        return headers.containsKey(position);
+    }
+
+    @Override
+    public void setSelected(int pos, boolean selected) {
+        if (!isHeader(pos)) {
+            super.setSelected(pos, selected);
+        }
     }
 
     @Override
@@ -170,13 +193,16 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
         if (position >= listItems.size()) {
             return RecyclerView.NO_ID; // Dummy views
         }
+        if (isHeader(position)) {
+            return -1 - position;
+        }
         return listItems.get(position).getId();
     }
 
     public List<Feed> getSelectedItems() {
         List<Feed> items = new ArrayList<>();
         for (int i = 0; i < getItemCount(); i++) {
-            if (isSelected(i)) {
+            if (isSelected(i) && !isHeader(i)) {
                 items.add(listItems.get(i));
             }
         }
@@ -186,12 +212,37 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
     public void setItems(List<Feed> listItems, Map<Long, Integer> feedCounters) {
         this.listItems = listItems;
         this.feedCounters = feedCounters;
+        this.headers = new HashMap<>();
+        notifyDataSetChanged();
+    }
+
+    public void setItemsByCategory(List<Feed> feeds, Map<Long, Integer> feedCounters, String noCategory) {
+        List<Feed> rows = new ArrayList<>();
+        Map<Integer, String> categoryHeaders = new HashMap<>();
+        String lastCategory = null;
+        for (Feed feed : feeds) {
+            String category = UserPreferences.getFeedCategory(feed.getId());
+            if (category.isEmpty()) {
+                category = noCategory;
+            }
+            if (!category.equals(lastCategory)) {
+                categoryHeaders.put(rows.size(), category);
+                rows.add(null);
+                lastCategory = category;
+            }
+            rows.add(feed);
+        }
+        this.listItems = rows;
+        this.feedCounters = feedCounters;
+        this.headers = categoryHeaders;
         notifyDataSetChanged();
     }
 
     @Override
     public int getItemViewType(int position) {
-        if (columnCount == 1) {
+        if (isHeader(position)) {
+            return R.id.view_type_subscription_category_header;
+        } else if (columnCount == 1) {
             return R.id.view_type_subscription_list;
         } else if (UserPreferences.shouldShowSubscriptionTitle()) {
             return R.id.view_type_subscription_grid_with_title;

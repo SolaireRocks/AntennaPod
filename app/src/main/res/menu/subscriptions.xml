@@ -7,6 +7,16 @@
             custom:showAsAction="always"
             android:title="@string/search_label"/>
     <item
+            android:id="@+id/subscriptions_sort_date"
+            android:icon="@drawable/ic_calendar"
+            custom:showAsAction="always"
+            android:title="@string/drawer_feed_order_last_update"/>
+    <item
+            android:id="@+id/subscriptions_sort_category"
+            android:icon="@drawable/ic_category"
+            custom:showAsAction="always"
+            android:title="@string/drawer_feed_order_category"/>
+    <item
             android:id="@+id/add_online_podcast"
             android:title="@string/add_online_podcast_label"
             custom:showAsAction="never" />

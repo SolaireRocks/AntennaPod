@@ -4,7 +4,8 @@ public enum FeedOrder {
     COUNTER(0),
     ALPHABETICAL(1),
     MOST_PLAYED(3),
-    MOST_RECENT_EPISODE(2);
+    MOST_RECENT_EPISODE(2),
+    CATEGORY(4);
 
     public final int id;
 

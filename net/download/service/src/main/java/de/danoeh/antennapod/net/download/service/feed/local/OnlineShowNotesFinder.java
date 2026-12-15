@@ -25,6 +25,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.net.common.AntennapodHttpClient;
 import de.danoeh.antennapod.parser.feed.FeedHandler;
 import de.danoeh.antennapod.parser.feed.util.DateUtils;
+import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import okhttp3.Request;
 import okhttp3.Response;
 
@@ -87,6 +88,16 @@ class OnlineShowNotesFinder {
                 file.delete();
             }
         }
+    }
+
+    static void applyCategory(Context context, long feedId, @Nullable Uri infoFile) {
+        JSONObject info = readInfo(context, infoFile);
+        if (info == null || !info.has("category")) {
+            return;
+        }
+        String category = info.optString("category", "").trim();
+        int order = category.isEmpty() ? Integer.MAX_VALUE : info.optInt("category_order", Integer.MAX_VALUE - 1);
+        UserPreferences.setFeedCategory(feedId, category, order);
     }
 
     @Nullable

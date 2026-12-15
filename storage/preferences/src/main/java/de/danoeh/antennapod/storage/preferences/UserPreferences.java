@@ -50,6 +50,8 @@ public abstract class UserPreferences {
     public static final String PREF_HIDDEN_DRAWER_ITEMS = "prefHiddenDrawerItems";
     public static final String PREF_DRAWER_ITEM_ORDER = "prefDrawerItemOrder";
     public static final String PREF_DRAWER_FEED_ORDER = "prefDrawerFeedOrder";
+    private static final String PREF_FEED_CATEGORY = "prefFeedCategory_";
+    private static final String PREF_FEED_CATEGORY_ORDER = "prefFeedCategoryOrder_";
     public static final String PREF_DRAWER_FEED_COUNTER = "prefDrawerFeedIndicator";
     public static final String PREF_EXPANDED_NOTIFICATION = "prefExpandNotify";
     public static final String PREF_USE_EPISODE_COVER = "prefEpisodeCover";
@@ -295,6 +297,19 @@ public abstract class UserPreferences {
 
     public static void setFeedOrder(FeedOrder feedOrder) {
         prefs.edit().putString(PREF_DRAWER_FEED_ORDER, "" + feedOrder.id).apply();
+    }
+
+    public static String getFeedCategory(long feedId) {
+        return prefs.getString(PREF_FEED_CATEGORY + feedId, "");
+    }
+
+    public static int getFeedCategoryOrder(long feedId) {
+        return prefs.getInt(PREF_FEED_CATEGORY_ORDER + feedId, Integer.MAX_VALUE);
+    }
+
+    public static void setFeedCategory(long feedId, String category, int order) {
+        prefs.edit().putString(PREF_FEED_CATEGORY + feedId, category)
+                .putInt(PREF_FEED_CATEGORY_ORDER + feedId, order).apply();
     }
 
     public static FeedCounter getFeedCounterSetting() {

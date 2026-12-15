@@ -28,6 +28,7 @@ import de.danoeh.antennapod.event.FeedListUpdateEvent;
 import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
+import de.danoeh.antennapod.model.feed.FeedOrder;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.SubscriptionsFilter;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
@@ -265,6 +266,12 @@ public class SubscriptionFragment extends Fragment
         } else if (itemId == R.id.subscriptions_sort) {
             FeedSortDialog.showDialog(requireContext());
             return true;
+        } else if (itemId == R.id.subscriptions_sort_date) {
+            setFeedOrder(FeedOrder.MOST_RECENT_EPISODE);
+            return true;
+        } else if (itemId == R.id.subscriptions_sort_category) {
+            setFeedOrder(FeedOrder.CATEGORY);
+            return true;
         } else if (itemId == R.id.subscriptions_counter) {
             FeedCounterDialog.showDialog(requireContext());
             return true;
@@ -303,12 +310,19 @@ public class SubscriptionFragment extends Fragment
         return false;
     }
 
+    private void setFeedOrder(FeedOrder feedOrder) {
+        if (UserPreferences.getFeedOrder() != feedOrder) {
+            UserPreferences.setFeedOrder(feedOrder);
+            EventBus.getDefault().post(new FeedItemEvent(Collections.emptyList(), true));
+        }
+    }
+
     private void setColumnNumber(int columns) {
         if (itemDecoration != null) {
             subscriptionRecycler.removeItemDecoration(itemDecoration);
             itemDecoration = null;
         }
-        RecyclerView.LayoutManager layoutManager;
+        GridLayoutManager layoutManager;
         if (columns == 1 && getDefaultNumOfColumns() == 5) { // Tablet
             layoutManager = new GridLayoutManager(getContext(), 2, RecyclerView.VERTICAL, false);
         } else if (columns == 1) {
@@ -318,6 +332,12 @@ public class SubscriptionFragment extends Fragment
             itemDecoration = new SubscriptionsRecyclerAdapter.GridDividerItemDecorator();
             subscriptionRecycler.addItemDecoration(itemDecoration);
         }
+        layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                return subscriptionAdapter.isHeader(position) ? layoutManager.getSpanCount() : 1;
+            }
+        });
         subscriptionAdapter.setColumnCount(columns);
         subscriptionRecycler.setLayoutManager(layoutManager);
         prefs.edit().putInt(PREF_NUM_COLUMNS, columns).apply();
@@ -424,7 +444,12 @@ public class SubscriptionFragment extends Fragment
                         }
                         feeds = openedFolderFeeds;
                         progressBar.setVisibility(View.GONE);
-                        subscriptionAdapter.setItems(feeds, result.first.feedCounters);
+                        if (UserPreferences.getFeedOrder() == FeedOrder.CATEGORY) {
+                            subscriptionAdapter.setItemsByCategory(feeds, result.first.feedCounters,
+                                    getString(R.string.feed_category_none));
+                        } else {
+                            subscriptionAdapter.setItems(feeds, result.first.feedCounters);
+                        }
                         if (firstLoaded) {
                             restoreScrollPosition(scrollPosition);
                         }

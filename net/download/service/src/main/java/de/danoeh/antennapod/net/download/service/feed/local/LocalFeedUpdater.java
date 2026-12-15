@@ -130,15 +130,17 @@ public class LocalFeedUpdater {
             }
         }
 
+        Uri infoFile = null;
+        for (FastDocumentFile file : allFiles) {
+            if (PODCAST_INFO_FILENAME.equals(file.getName())) {
+                infoFile = file.getUri();
+            }
+        }
+        OnlineShowNotesFinder.applyCategory(context, feed.getId(), infoFile);
+
         String defaultDescription = context.getString(R.string.local_feed_description);
         if (hasNewItems || TextUtils.isEmpty(feed.getDescription())
                 || defaultDescription.equals(feed.getDescription())) {
-            Uri infoFile = null;
-            for (FastDocumentFile file : allFiles) {
-                if (PODCAST_INFO_FILENAME.equals(file.getName())) {
-                    infoFile = file.getUri();
-                }
-            }
             String onlineDescription = OnlineShowNotesFinder.apply(context, feed.getTitle(), newItems, infoFile);
             if (onlineDescription != null) {
                 feed.setDescription(onlineDescription);
