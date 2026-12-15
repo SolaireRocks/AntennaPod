@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,6 +35,11 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
     private List<Feed> listItems;
     private Map<Long, Integer> feedCounters;
     private Map<Integer, String> headers = new HashMap<>();
+    private Map<Integer, Integer> headerCounts = new HashMap<>();
+    private static final int[] CATEGORY_COLORS = {
+        0xFF1E88E5, 0xFFE53935, 0xFF43A047, 0xFFFB8C00,
+        0xFF8E24AA, 0xFF00897B, 0xFFD81B60, 0xFF5E35B1
+    };
     private int columnCount = 3;
 
     public SubscriptionsRecyclerAdapter(MainActivity mainActivity) {
@@ -75,7 +81,34 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
     @Override
     public void onBindViewHolder(@NonNull SubscriptionViewHolder holder, int position) {
         if (isHeader(position)) {
-            ((TextView) holder.itemView).setText(headers.get(position));
+            int index = 0;
+            for (int headerPosition : headers.keySet()) {
+                if (headerPosition < position) {
+                    index++;
+                }
+            }
+            int color = CATEGORY_COLORS[index % CATEGORY_COLORS.length];
+            float radius = 6 * holder.itemView.getResources().getDisplayMetrics().density;
+            GradientDrawable band = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[] {(color & 0x00FFFFFF) | 0x38000000, (color & 0x00FFFFFF) | 0x10000000, 0});
+            band.setCornerRadius(radius);
+            holder.itemView.findViewById(R.id.categoryBand).setBackground(band);
+            GradientDrawable accent = new GradientDrawable();
+            accent.setColor(color);
+            accent.setCornerRadius(radius);
+            holder.itemView.findViewById(R.id.categoryAccent).setBackground(accent);
+            GradientDrawable line = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[] {color, (color & 0x00FFFFFF) | 0x20000000});
+            line.setCornerRadius(radius);
+            holder.itemView.findViewById(R.id.categoryLine).setBackground(line);
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor((color & 0x00FFFFFF) | 0x40000000);
+            pill.setStroke(Math.round(radius / 6), color);
+            pill.setCornerRadius(radius * 3);
+            TextView count = holder.itemView.findViewById(R.id.categoryCount);
+            count.setBackground(pill);
+            count.setText(String.valueOf(headerCounts.containsKey(position) ? headerCounts.get(position) : 0));
+            ((TextView) holder.itemView.findViewById(R.id.categoryTitle)).setText(headers.get(position));
             return;
         }
         Feed feed = listItems.get(position);
@@ -213,28 +246,35 @@ public class SubscriptionsRecyclerAdapter extends SelectableAdapter<Subscription
         this.listItems = listItems;
         this.feedCounters = feedCounters;
         this.headers = new HashMap<>();
+        this.headerCounts = new HashMap<>();
         notifyDataSetChanged();
     }
 
     public void setItemsByCategory(List<Feed> feeds, Map<Long, Integer> feedCounters, String noCategory) {
         List<Feed> rows = new ArrayList<>();
         Map<Integer, String> categoryHeaders = new HashMap<>();
+        Map<Integer, Integer> categoryCounts = new HashMap<>();
         String lastCategory = null;
+        int lastHeader = 0;
         for (Feed feed : feeds) {
             String category = UserPreferences.getFeedCategory(feed.getId());
             if (category.isEmpty()) {
                 category = noCategory;
             }
             if (!category.equals(lastCategory)) {
-                categoryHeaders.put(rows.size(), category);
+                lastHeader = rows.size();
+                categoryHeaders.put(lastHeader, category);
                 rows.add(null);
                 lastCategory = category;
             }
+            categoryCounts.put(lastHeader, categoryCounts.containsKey(lastHeader)
+                    ? categoryCounts.get(lastHeader) + 1 : 1);
             rows.add(feed);
         }
         this.listItems = rows;
         this.feedCounters = feedCounters;
         this.headers = categoryHeaders;
+        this.headerCounts = categoryCounts;
         notifyDataSetChanged();
     }
 
