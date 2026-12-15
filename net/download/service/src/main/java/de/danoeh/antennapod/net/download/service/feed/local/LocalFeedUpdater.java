@@ -52,6 +52,7 @@ public class LocalFeedUpdater {
     private static final String TAG = "LocalFeedUpdater";
 
     static final String[] PREFERRED_FEED_IMAGE_FILENAMES = {"folder.jpg", "Folder.jpg", "folder.png", "Folder.png"};
+    private static final String PODCAST_INFO_FILENAME = "podcast.json";
 
     public static Feed updateFeed(Feed feed, Context context,
                                   @Nullable UpdaterProgressListener updaterProgressListener) {
@@ -132,7 +133,13 @@ public class LocalFeedUpdater {
         String defaultDescription = context.getString(R.string.local_feed_description);
         if (hasNewItems || TextUtils.isEmpty(feed.getDescription())
                 || defaultDescription.equals(feed.getDescription())) {
-            String onlineDescription = OnlineShowNotesFinder.apply(context, feed.getTitle(), newItems);
+            Uri infoFile = null;
+            for (FastDocumentFile file : allFiles) {
+                if (PODCAST_INFO_FILENAME.equals(file.getName())) {
+                    infoFile = file.getUri();
+                }
+            }
+            String onlineDescription = OnlineShowNotesFinder.apply(context, feed.getTitle(), newItems, infoFile);
             if (onlineDescription != null) {
                 feed.setDescription(onlineDescription);
             }

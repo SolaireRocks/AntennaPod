@@ -1,6 +1,7 @@
 package de.danoeh.antennapod.net.download.service.feed.local;
 
 import android.content.Context;
+import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -8,11 +9,13 @@ import androidx.annotation.Nullable;
 
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,8 +31,13 @@ class OnlineShowNotesFinder {
     private static final int MIN_PARTIAL_MATCH_LENGTH = 8;
 
     @Nullable
-    static String apply(Context context, String podcastTitle, List<FeedItem> items) {
-        String feedUrl = OnlineArtworkFinder.findFeedUrl(podcastTitle);
+    static String apply(Context context, String podcastTitle, List<FeedItem> items, @Nullable Uri infoFile) {
+        JSONObject info = readInfo(context, infoFile);
+        JSONObject episodes = info == null ? null : info.optJSONObject("episodes");
+        String feedUrl = info == null ? "" : info.optString("feed_url", "");
+        if (TextUtils.isEmpty(feedUrl)) {
+            feedUrl = OnlineArtworkFinder.findFeedUrl(podcastTitle);
+        }
         if (TextUtils.isEmpty(feedUrl)) {
             return null;
         }
@@ -51,7 +59,7 @@ class OnlineShowNotesFinder {
             new FeedHandler().parseFeed(onlineFeed);
             if (onlineFeed.getItems() != null) {
                 for (FeedItem item : items) {
-                    FeedItem match = findEpisode(item, onlineFeed.getItems());
+                    FeedItem match = findEpisode(item, episodeInfo(item, episodes), onlineFeed.getItems());
                     if (match != null && !TextUtils.isEmpty(match.getDescription())) {
                         item.setDescriptionIfLonger(match.getDescription());
                     }
@@ -69,8 +77,39 @@ class OnlineShowNotesFinder {
     }
 
     @Nullable
-    private static FeedItem findEpisode(FeedItem item, List<FeedItem> onlineItems) {
+    private static JSONObject readInfo(Context context, @Nullable Uri infoFile) {
+        if (infoFile == null) {
+            return null;
+        }
+        try (InputStream in = context.getContentResolver().openInputStream(infoFile)) {
+            return new JSONObject(IOUtils.toString(in, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            Log.d(TAG, "Unable to read " + infoFile + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    @Nullable
+    private static JSONObject episodeInfo(FeedItem item, @Nullable JSONObject episodes) {
+        if (episodes == null || item.getLink() == null) {
+            return null;
+        }
+        return episodes.optJSONObject(FilenameUtils.removeExtension(item.getLink()));
+    }
+
+    @Nullable
+    private static FeedItem findEpisode(FeedItem item, @Nullable JSONObject info, List<FeedItem> onlineItems) {
         List<String> names = new ArrayList<>();
+        if (info != null) {
+            String audioUrl = info.optString("audio_url", "");
+            for (FeedItem onlineItem : onlineItems) {
+                if (!audioUrl.isEmpty() && onlineItem.getMedia() != null
+                        && audioUrl.equals(onlineItem.getMedia().getDownloadUrl())) {
+                    return onlineItem;
+                }
+            }
+            names.add(OnlineArtworkFinder.normalize(info.optString("title", "")));
+        }
         if (item.getTitle() != null) {
             names.add(OnlineArtworkFinder.normalize(item.getTitle()));
         }
