@@ -105,11 +105,13 @@ public class LocalFeedUpdater {
 
         // add new files to feed and update item data
         List<FeedItem> newItems = feed.getItems();
+        boolean hasNewItems = false;
         for (int i = 0; i < mediaFiles.size(); i++) {
             FeedItem oldItem = feedContainsFile(feed, mediaFiles.get(i).getName());
             FeedItem newItem = createFeedItem(feed, mediaFiles.get(i), context);
             if (oldItem == null) {
                 newItems.add(newItem);
+                hasNewItems = true;
             } else {
                 oldItem.updateFromOther(newItem);
             }
@@ -124,6 +126,15 @@ public class LocalFeedUpdater {
             FeedItem feedItem = it.next();
             if (!mediaFileNames.contains(feedItem.getLink())) {
                 it.remove();
+            }
+        }
+
+        String defaultDescription = context.getString(R.string.local_feed_description);
+        if (hasNewItems || TextUtils.isEmpty(feed.getDescription())
+                || defaultDescription.equals(feed.getDescription())) {
+            String onlineDescription = OnlineShowNotesFinder.apply(context, feed.getTitle(), newItems);
+            if (onlineDescription != null) {
+                feed.setDescription(onlineDescription);
             }
         }
 
@@ -152,7 +163,9 @@ public class LocalFeedUpdater {
         feed.setImageUrl(imageUrl);
 
         feed.getPreferences().setAutoDownload(FeedPreferences.AutoDownloadSetting.DISABLED);
-        feed.setDescription(context.getString(R.string.local_feed_description));
+        if (TextUtils.isEmpty(feed.getDescription())) {
+            feed.setDescription(defaultDescription);
+        }
         feed.setAuthor(context.getString(R.string.local_folder));
 
         FeedDatabaseWriter.updateFeed(context, feed, true);

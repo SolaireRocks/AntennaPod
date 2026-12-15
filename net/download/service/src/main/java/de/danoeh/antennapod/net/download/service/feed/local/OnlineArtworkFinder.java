@@ -19,8 +19,22 @@ class OnlineArtworkFinder {
     private static final String SEARCH_URL = "https://itunes.apple.com/search?media=podcast&term=%s";
     private static final int MIN_PARTIAL_MATCH_LENGTH = 8;
 
+    private interface ValueGetter {
+        String get(JSONObject podcast);
+    }
+
     @Nullable
     static String find(String title) {
+        return search(title, podcast -> podcast.optString("artworkUrl600", podcast.optString("artworkUrl100", "")));
+    }
+
+    @Nullable
+    static String findFeedUrl(String title) {
+        return search(title, podcast -> podcast.optString("feedUrl", ""));
+    }
+
+    @Nullable
+    private static String search(String title, ValueGetter valueGetter) {
         if (TextUtils.isEmpty(title)) {
             return null;
         }
@@ -39,7 +53,7 @@ class OnlineArtworkFinder {
                 String partialMatch = null;
                 for (int i = 0; i < results.length(); i++) {
                     JSONObject podcast = results.getJSONObject(i);
-                    String artwork = podcast.optString("artworkUrl600", podcast.optString("artworkUrl100", ""));
+                    String artwork = valueGetter.get(podcast);
                     String name = normalize(podcast.optString("collectionName", ""));
                     if (artwork.isEmpty() || name.isEmpty()) {
                         continue;
@@ -55,12 +69,12 @@ class OnlineArtworkFinder {
                 return partialMatch;
             }
         } catch (Exception e) {
-            Log.d(TAG, "Unable to find artwork for " + title + ": " + e.getMessage());
+            Log.d(TAG, "Unable to find podcast " + title + ": " + e.getMessage());
             return null;
         }
     }
 
-    private static String normalize(String text) {
+    static String normalize(String text) {
         return text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 }

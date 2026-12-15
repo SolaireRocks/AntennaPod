@@ -1,0 +1,111 @@
+package de.danoeh.antennapod.net.download.service.feed.local;
+
+import android.content.Context;
+import android.text.TextUtils;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+
+import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.io.IOUtils;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.net.common.AntennapodHttpClient;
+import de.danoeh.antennapod.parser.feed.FeedHandler;
+import okhttp3.Request;
+import okhttp3.Response;
+
+class OnlineShowNotesFinder {
+    private static final String TAG = "OnlineShowNotesFinder";
+    private static final int MIN_PARTIAL_MATCH_LENGTH = 8;
+
+    @Nullable
+    static String apply(Context context, String podcastTitle, List<FeedItem> items) {
+        String feedUrl = OnlineArtworkFinder.findFeedUrl(podcastTitle);
+        if (TextUtils.isEmpty(feedUrl)) {
+            return null;
+        }
+        File file = null;
+        try {
+            file = File.createTempFile("shownotes", ".xml", context.getCacheDir());
+            Request request = new Request.Builder().url(feedUrl).build();
+            try (Response response = AntennapodHttpClient.getHttpClient().newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    return null;
+                }
+                try (InputStream in = response.body().byteStream();
+                        OutputStream out = new FileOutputStream(file)) {
+                    IOUtils.copy(in, out);
+                }
+            }
+            Feed onlineFeed = new Feed(feedUrl, null);
+            onlineFeed.setLocalFileUrl(file.getAbsolutePath());
+            new FeedHandler().parseFeed(onlineFeed);
+            if (onlineFeed.getItems() != null) {
+                for (FeedItem item : items) {
+                    FeedItem match = findEpisode(item, onlineFeed.getItems());
+                    if (match != null && !TextUtils.isEmpty(match.getDescription())) {
+                        item.setDescriptionIfLonger(match.getDescription());
+                    }
+                }
+            }
+            return TextUtils.isEmpty(onlineFeed.getDescription()) ? null : onlineFeed.getDescription();
+        } catch (Exception e) {
+            Log.d(TAG, "Unable to load show notes for " + podcastTitle + ": " + e.getMessage());
+            return null;
+        } finally {
+            if (file != null) {
+                file.delete();
+            }
+        }
+    }
+
+    @Nullable
+    private static FeedItem findEpisode(FeedItem item, List<FeedItem> onlineItems) {
+        List<String> names = new ArrayList<>();
+        if (item.getTitle() != null) {
+            names.add(OnlineArtworkFinder.normalize(item.getTitle()));
+        }
+        if (item.getLink() != null) {
+            names.add(OnlineArtworkFinder.normalize(FilenameUtils.removeExtension(item.getLink())));
+        }
+        for (String name : names) {
+            for (FeedItem onlineItem : onlineItems) {
+                if (!name.isEmpty() && name.equals(normalizedTitle(onlineItem))) {
+                    return onlineItem;
+                }
+            }
+        }
+        for (String name : names) {
+            if (name.length() < MIN_PARTIAL_MATCH_LENGTH) {
+                continue;
+            }
+            FeedItem partialMatch = null;
+            int partialMatches = 0;
+            for (FeedItem onlineItem : onlineItems) {
+                String onlineName = normalizedTitle(onlineItem);
+                if (onlineName.length() >= MIN_PARTIAL_MATCH_LENGTH
+                        && (onlineName.contains(name) || name.contains(onlineName))) {
+                    partialMatch = onlineItem;
+                    partialMatches++;
+                }
+            }
+            if (partialMatches == 1) {
+                return partialMatch;
+            }
+        }
+        return null;
+    }
+
+    private static String normalizedTitle(FeedItem item) {
+        return item.getTitle() == null ? "" : OnlineArtworkFinder.normalize(item.getTitle());
+    }
+}
