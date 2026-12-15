@@ -17,12 +17,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.net.common.AntennapodHttpClient;
 import de.danoeh.antennapod.parser.feed.FeedHandler;
+import de.danoeh.antennapod.parser.feed.util.DateUtils;
 import okhttp3.Request;
 import okhttp3.Response;
 
@@ -35,6 +37,14 @@ class OnlineShowNotesFinder {
         JSONObject info = readInfo(context, infoFile);
         JSONObject episodes = info == null ? null : info.optJSONObject("episodes");
         String feedUrl = info == null ? "" : info.optString("feed_url", "");
+        for (FeedItem item : items) {
+            JSONObject episode = episodeInfo(item, episodes);
+            String published = episode == null ? "" : episode.optString("published", "");
+            Date date = published.isEmpty() ? null : DateUtils.parse(published);
+            if (date != null) {
+                item.setPubDate(date);
+            }
+        }
         if (TextUtils.isEmpty(feedUrl)) {
             feedUrl = OnlineArtworkFinder.findFeedUrl(podcastTitle);
         }
@@ -62,6 +72,9 @@ class OnlineShowNotesFinder {
                     FeedItem match = findEpisode(item, episodeInfo(item, episodes), onlineFeed.getItems());
                     if (match != null && !TextUtils.isEmpty(match.getDescription())) {
                         item.setDescriptionIfLonger(match.getDescription());
+                    }
+                    if (match != null && match.getPubDate() != null) {
+                        item.setPubDate(match.getPubDate());
                     }
                 }
             }
