@@ -4,6 +4,7 @@ import android.os.Bundle;
 import androidx.annotation.Nullable;
 
 import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.screen.feed.ItemSortDialog;
 
@@ -33,5 +34,6 @@ public class EpisodeListGlobalDefaultSortDialog extends ItemSortDialog {
     protected void onSelectionChanged() {
         super.onSelectionChanged();
         UserPreferences.setPrefGlobalSortedOrder(sortOrder);
+        DBWriter.resetAllFeedItemSortOrders();
     }
 }

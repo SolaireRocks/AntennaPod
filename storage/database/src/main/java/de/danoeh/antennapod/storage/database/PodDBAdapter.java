@@ -529,6 +529,12 @@ public class PodDBAdapter {
         db.update(TABLE_NAME_FEEDS, values, KEY_ID + "=?", new String[]{String.valueOf(feedId)});
     }
 
+    public void resetAllFeedItemSortOrders() {
+        ContentValues values = new ContentValues();
+        values.putNull(KEY_SORT_ORDER);
+        db.update(TABLE_NAME_FEEDS, values, null, null);
+    }
+
     /**
      * Inserts or updates a media entry
      * Use carefully to avoid overwriting properties with stale data.

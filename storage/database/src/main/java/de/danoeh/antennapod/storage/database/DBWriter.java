@@ -943,6 +943,18 @@ public class DBWriter {
         });
     }
 
+    public static Future<?> resetAllFeedItemSortOrders() {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.resetAllFeedItemSortOrders();
+            adapter.close();
+            for (Feed feed : DBReader.getFeedList()) {
+                EventBus.getDefault().post(new FeedEvent(FeedEvent.Action.SORT_ORDER_CHANGED, feed.getId()));
+            }
+        });
+    }
+
     /**
      * Reset the statistics in DB
      */

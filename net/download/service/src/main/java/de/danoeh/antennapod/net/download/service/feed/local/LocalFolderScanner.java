@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Set;
 
 import de.danoeh.antennapod.model.feed.Feed;
-import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.net.download.service.R;
 import de.danoeh.antennapod.parser.feed.util.MimeTypeUtils;
@@ -158,7 +157,6 @@ public class LocalFolderScanner {
         }
         Feed feed = new Feed(url, null, title);
         feed.setItems(Collections.emptyList());
-        feed.setSortOrder(SortOrder.EPISODE_TITLE_A_Z);
         return FeedDatabaseWriter.updateFeed(context, feed, false);
     }
 }
